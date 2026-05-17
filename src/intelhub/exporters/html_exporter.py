@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""
+IntelHub HTML Exporter - Export results to HTML format
+"""
+
+import json
+import os
+from datetime import datetime
+
+
+class HtmlExporter:
+    """Export scan results to HTML format."""
+
+    def export(self, results, target, title, timestamp, output_dir):
+        """Export results to HTML file."""
+        os.makedirs(output_dir, exist_ok=True)
+
+        safe_target = target['display'].replace('.', '_').replace(':', '_')
+        filename = f"{safe_target}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.html"
+        filepath = os.path.join(output_dir, filename)
+
+        html = self._generate_html(results, target, title, timestamp)
+
+        with open(filepath, 'w', encoding='utf-8') as f:
+            f.write(html)
+
+        return filepath
+
+    def _generate_html(self, results, target, title, timestamp):
+        """Generate HTML report content."""
+        collectors_html = ''
+
+        for name, result in results.items():
+            status = result.get('status', 'unknown')
+            data = result.get('data', {})
+
+            status_class = 'success' if status == 'success' else 'error'
+            status_icon = '✓' if status == 'success' else '✗'
+
+            collectors_html += f"""
+            <div class="collector">
+                <h3><span class="status-{status_class}">{status_icon}</span> {name}</h3>
+                <div class="data">
+                    <pre>{json.dumps(data, indent=2, ensure_ascii=False, default=str)}</pre>
+                </div>
+            </div>
+            """
+
+        success = sum(1 for r in results.values() if r.get('status') == 'success')
+        failed = len(results) - success
+
+        return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{title}</title>
+    <style>
+        * {{ margin: 0; padding: 0; box-sizing: border-box; }}
+        body {{
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+            background: #0f0f23;
+            color: #cccccc;
+            line-height: 1.6;
+            padding: 20px;
+        }}
+        .container {{ max-width: 1000px; margin: 0 auto; }}
+        .header {{
+            background: linear-gradient(135deg, #1a1a3e, #2d1b69);
+            padding: 30px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            text-align: center;
+        }}
+        .header h1 {{ color: #00d4ff; font-size: 2em; margin-bottom: 10px; }}
+        .header .meta {{ color: #888; font-size: 0.9em; }}
+        .stats {{
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+        }}
+        .stat-card {{
+            flex: 1;
+            background: #1a1a2e;
+            padding: 20px;
+            border-radius: 8px;
+            text-align: center;
+            border: 1px solid #333;
+        }}
+        .stat-card .number {{ font-size: 2em; font-weight: bold; }}
+        .stat-card .label {{ color: #888; font-size: 0.85em; }}
+        .stat-success .number {{ color: #4ecca3; }}
+        .stat-failed .number {{ color: #e74c3c; }}
+        .stat-total .number {{ color: #00d4ff; }}
+        .collector {{
+            background: #1a1a2e;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            border-left: 3px solid #333;
+        }}
+        .collector h3 {{
+            color: #00d4ff;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }}
+        .status-success {{ color: #4ecca3; }}
+        .status-error {{ color: #e74c3c; }}
+        .data pre {{
+            background: #0f0f23;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 0.85em;
+            color: #aaa;
+        }}
+        .footer {{
+            text-align: center;
+            color: #555;
+            margin-top: 30px;
+            font-size: 0.85em;
+        }}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔍 IntelHub OSINT Report</h1>
+            <div class="meta">
+                <p>Target: <strong>{target['display']}</strong> | Type: {target['type'].upper()}</p>
+                <p>Generated: {timestamp}</p>
+            </div>
+        </div>
+
+        <div class="stats">
+            <div class="stat-card stat-total">
+                <div class="number">{len(results)}</div>
+                <div class="label">Total Collectors</div>
+            </div>
+            <div class="stat-card stat-success">
+                <div class="number">{success}</div>
+                <div class="label">Successful</div>
+            </div>
+            <div class="stat-card stat-failed">
+                <div class="number">{failed}</div>
+                <div class="label">Failed</div>
+            </div>
+        </div>
+
+        <h2>📋 Collector Results</h2>
+        {collectors_html}
+
+        <div class="footer">
+            <p>Generated by IntelHub v1.0.0 | MIT License</p>
+        </div>
+    </div>
+</body>
+</html>"""
